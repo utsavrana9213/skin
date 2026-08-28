@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="workspace">
+  <div class="preview-grid">
+    <figure><img src="{{ character_url }}" alt="Uploaded character"><figcaption>Original character</figcaption></figure>
+    <figure><img src="{{ reference_url }}" alt="Reference image"><figcaption>Reference image</figcaption></figure>
+    <figure class="result"><img src="{{ result_url }}" alt="Generated result"><figcaption>Generated match</figcaption></figure>
+  </div>
+  <aside class="controls">
+    <h2>Output</h2>
+    <p>Reference tone: {{ metrics.reference_rgb }}</p>
+    <p>Detected editable coverage: {{ metrics.mask_coverage }}</p>
+    <p>Prompt mode: {{ plan.undertone }}, shade {{ plan.shade_delta }}</p>
+    <a class="primary" download="toneforge-result.png" href="{{ result_url }}">Download PNG</a>
+    <a class="secondary" href="/">Process another</a>
+  </aside>
+</section>
+{% endblock %}

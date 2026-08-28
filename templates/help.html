@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="text-page">
+  <h1>Help & Suggestions</h1>
+  <p>Try requests like “cool deep brown with subtle freckles”, “add black spots”, or “warm golden gradient undertones”. The prompt helper runs locally as a deterministic open-source-style rules engine, so it never calls an external LLM.</p>
+  <form class="suggestion" method="post">
+    <textarea name="prompt" rows="4" placeholder="Describe the skin modification you want">{{ prompt }}</textarea>
+    <button class="primary" type="submit">Interpret Prompt</button>
+  </form>
+  {% if plan %}
+  <div class="plan">
+    <h2>Local Prompt Plan</h2>
+    <p>Undertone: {{ plan.undertone }}</p>
+    <p>Shade adjustment: {{ plan.shade_delta }}</p>
+    <p>Freckles: {{ plan.freckles }}</p>
+    <p>Spots: {{ plan.spots }}</p>
+    <p>Gradient: {{ plan.gradient }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

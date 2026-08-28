@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% set title = "Quality Analyzer - Generator" %}
+
+{% block content %}
+<style>
+  .gen-page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+    color: var(--ink);
+  }
+  .gen-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .gen-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .gen-nav a:hover {
+    background: var(--paper);
+  }
+  .gen-nav a.active {
+    color: var(--accent);
+    background: var(--paper);
+  }
+  .gen-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .gen-upload-zone {
+    border: 2px dashed var(--muted);
+    border-radius: 8px;
+    padding: 4rem 2rem;
+    text-align: center;
+    background: var(--paper);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .gen-upload-zone:hover, .gen-upload-zone.dragover {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  .gen-results-area {
+    display: none;
+  }
+  .gen-header-row {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 2rem;
+  }
+  .gen-gauge-container {
+    width: 120px;
+    height: 120px;
+  }
+  .gen-score-details {
+    flex: 1;
+  }
+  .gen-badge {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-weight: bold;
+    background: var(--accent);
+    color: #fff;
+    margin-bottom: 0.5rem;
+  }
+  .gen-bar-chart {
+    margin-bottom: 1rem;
+  }
+  .gen-bar-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+  .gen-bar-track {
+    width: 100%;
+    height: 8px;
+    background: var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .gen-bar-fill {
+    height: 100%;
+    background: var(--coral);
+    border-radius: 4px;
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+  .gen-comp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  .gen-comp-item {
+    background: var(--paper);
+    padding: 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+  }
+  .gen-radio-group {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .gen-radio-group label {
+    flex: 1;
+    text-align: center;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+    background: var(--panel);
+  }
+  .gen-radio-group input {
+    display: none;
+  }
+  .gen-radio-group input:checked + span {
+    color: var(--accent);
+    font-weight: bold;
+  }
+  .gen-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+  .gen-metadata {
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--muted);
+    background: var(--paper);
+    padding: 1rem;
+    border-radius: 6px;
+    white-space: pre-wrap;
+  }
+</style>
+
+<div class="gen-page">
+  <nav class="gen-nav" id="genNav">
+    <a href="/generator/prompt-builder">Prompt Builder</a>
+    <a href="/generator/generate">Generate</a>
+    <a href="/generator/analyze" class="active">Analyze</a>
+    <a href="/generator/compare">Compare</a>
+    <a href="/generator/advisor">Advisor</a>
+  </nav>
+
+  <div class="gen-card" id="uploadZoneCard">
+    <div class="gen-upload-zone" id="dropZone">
+      <h3 style="margin-top:0;">Drag & Drop Image Here</h3>
+      <p>or click to browse files</p>
+      <input type="file" id="fileInput" accept="image/*" style="display:none;">
+    </div>
+  </div>
+
+  <div class="gen-results-area" id="resultsArea">
+    <!-- Header Row -->
+    <div class="gen-card gen-header-row">
+      <div class="gen-gauge-container">
+        <svg viewBox="0 0 36 36" style="width:100%; height:100%;">
+          <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--line)" stroke-width="3" />
+          <path id="scoreGauge" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="0, 100" />
+          <text id="scoreText" x="18" y="20.35" text-anchor="middle" font-size="8" font-weight="bold" fill="var(--ink)">0%</text>
+        </svg>
+      </div>
+      <div class="gen-score-details">
+        <div class="gen-badge" id="gradeBadge">Grade: Pending</div>
+        <h2 style="margin: 0.5rem 0;">Overall Quality Score</h2>
+        <div id="fileInfoText" style="color:var(--muted); font-size:0.9rem;">Dimensions: -- | Size: --</div>
+      </div>
+    </div>
+
+    <!-- Technical Scores -->
+    <div class="gen-card">
+      <h3 style="margin-top:0;">Technical Assessment</h3>
+      <div id="techScoresContainer">
+        <!-- Bars will be populated by JS -->
+      </div>
+    </div>
+
+    <!-- Compositional Assessment -->
+    <div class="gen-card">
+      <h3 style="margin-top:0;">Compositional Assessment (Manual)</h3>
+      <div class="gen-comp-grid">
+        <div class="gen-comp-item">
+          <div>Subject Clarity</div>
+          <div class="gen-radio-group">
+            <label><input type="radio" name="comp_subject" value="1"><span>1</span></label>
+            <label><input type="radio" name="comp_subject" value="2"><span>2</span></label>
+            <label><input type="radio" name="comp_subject" value="3"><span>3</span></label>
+            <label><input type="radio" name="comp_subject" value="4"><span>4</span></label>
+            <label><input type="radio" name="comp_subject" value="5"><span>5</span></label>
+          </div>
+        </div>
+        <div class="gen-comp-item">
+          <div>Prompt Adherence</div>
+          <div class="gen-radio-group">
+            <label><input type="radio" name="comp_prompt" value="1"><span>1</span></label>
+            <label><input type="radio" name="comp_prompt" value="2"><span>2</span></label>
+            <label><input type="radio" name="comp_prompt" value="3"><span>3</span></label>
+            <label><input type="radio" name="comp_prompt" value="4"><span>4</span></label>
+            <label><input type="radio" name="comp_prompt" value="5"><span>5</span></label>
+          </div>
+        </div>
+        <div class="gen-comp-item">
+          <div>Lighting Coherence</div>
+          <div class="gen-radio-group">
+            <label><input type="radio" name="comp_light" value="1"><span>1</span></label>
+            <label><input type="radio" name="comp_light" value="2"><span>2</span></label>
+            <label><input type="radio" name="comp_light" value="3"><span>3</span></label>
+            <label><input type="radio" name="comp_light" value="4"><span>4</span></label>
+            <label><input type="radio" name="comp_light" value="5"><span>5</span></label>
+          </div>
+        </div>
+        <div class="gen-comp-item">
+          <div>Background Integration</div>
+          <div class="gen-radio-group">
+            <label><input type="radio" name="comp_bg" value="1"><span>1</span></label>
+            <label><input type="radio" name="comp_bg" value="2"><span>2</span></label>
+            <label><input type="radio" name="comp_bg" value="3"><span>3</span></label>
+            <label><input type="radio" name="comp_bg" value="4"><span>4</span></label>
+            <label><input type="radio" name="comp_bg" value="5"><span>5</span></label>
+          </div>
+        </div>
+        <div class="gen-comp-item">
+          <div>Text Accuracy (If applicable)</div>
+          <div class="gen-radio-group">
+            <label><input type="radio" name="comp_text" value="1"><span>1</span></label>
+            <label><input type="radio" name="comp_text" value="2"><span>2</span></label>
+            <label><input type="radio" name="comp_text" value="3"><span>3</span></label>
+            <label><input type="radio" name="comp_text" value="4"><span>4</span></label>
+            <label><input type="radio" name="comp_text" value="5"><span>5</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metadata Panel -->
+    <div class="gen-card">
+      <h3 style="margin-top:0;">Image Metadata</h3>
+      <div id="metadataPanel" class="gen-metadata">Loading metadata...</div>
+    </div>
+
+    <!-- Actions -->
+    <div class="gen-card" style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">Total Score: <span id="finalScoreText">--</span></h3>
+      <button id="btnExportJson" class="gen-btn">Export JSON Report</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='generator/quality_analyzer.js') }}"></script>
+{% endblock %}

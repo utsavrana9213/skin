@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="text-page">
+  <h1>Open, Private, Self-Hosted</h1>
+  <p>ToneForge uses Flask, OpenCV, NumPy, and Pillow. It does not require API keys, paid image services, user accounts, tracking scripts, or cloud AI calls.</p>
+  <p>Images are processed in memory for the current request. This starter app does not save uploads or generated files to disk; deployers can host it on Render, Replit, PythonAnywhere, or any Python server.</p>
+  <p>The processor extracts a reference skin-color estimate, detects light fillable regions in the uploaded art, preserves dark linework, and applies local prompt-driven adjustments.</p>
+</section>
+{% endblock %}

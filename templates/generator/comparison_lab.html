@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% set title = "Comparison Lab - Generator" %}
+
+{% block content %}
+<style>
+  .gen-page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+    color: var(--ink);
+  }
+  .gen-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .gen-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .gen-nav a:hover {
+    background: var(--paper);
+  }
+  .gen-nav a.active {
+    color: var(--accent);
+    background: var(--paper);
+  }
+  .gen-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .gen-upload-container {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .gen-upload-box {
+    flex: 1;
+    border: 2px dashed var(--muted);
+    border-radius: 8px;
+    padding: 2rem 1rem;
+    text-align: center;
+    background: var(--paper);
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .gen-upload-box:hover {
+    border-color: var(--accent);
+  }
+  .gen-comparison-area {
+    display: none;
+  }
+  .gen-slider-container {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto 2rem auto;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #000;
+  }
+  .gen-slider-container img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+  .gen-slider-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 50%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .gen-slider-handle {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 4px;
+    height: 100%;
+    background: #fff;
+    cursor: ew-resize;
+    transform: translateX(-50%);
+    box-shadow: 0 0 5px rgba(0,0,0,0.5);
+  }
+  .gen-score-panel {
+    display: flex;
+    justify-content: space-around;
+    background: var(--paper);
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+    border: 1px solid var(--line);
+  }
+  .gen-score-item {
+    text-align: center;
+  }
+  .gen-score-val {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--accent);
+  }
+  .gen-criteria-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .gen-criteria-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .gen-radio-group {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .gen-radio-group label {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+    background: var(--panel);
+    font-size: 0.8rem;
+  }
+  .gen-radio-group input {
+    display: none;
+  }
+  .gen-radio-group input:checked + span {
+    color: var(--accent);
+    font-weight: bold;
+  }
+  .gen-verdict {
+    text-align: center;
+    padding: 2rem;
+  }
+  .gen-verdict-badge {
+    display: inline-block;
+    padding: 0.5rem 1.5rem;
+    border-radius: 20px;
+    font-size: 1.25rem;
+    font-weight: bold;
+    color: #fff;
+    margin-bottom: 1rem;
+  }
+  .gen-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1rem;
+  }
+</style>
+
+<div class="gen-page">
+  <nav class="gen-nav" id="genNav">
+    <a href="/generator/prompt-builder">Prompt Builder</a>
+    <a href="/generator/generate">Generate</a>
+    <a href="/generator/analyze">Analyze</a>
+    <a href="/generator/compare" class="active">Compare</a>
+    <a href="/generator/advisor">Advisor</a>
+  </nav>
+
+  <div class="gen-upload-container" id="uploadBoxes">
+    <div class="gen-upload-box" id="refDropZone">
+      <h3 style="margin-top:0;">Upload Reference Image</h3>
+      <p>Original / Real image</p>
+      <input type="file" id="refFileInput" accept="image/*" style="display:none;">
+    </div>
+    <div class="gen-upload-box" id="genDropZone">
+      <h3 style="margin-top:0;">Upload Generated Image</h3>
+      <p>AI created image</p>
+      <input type="file" id="genFileInput" accept="image/*" style="display:none;">
+    </div>
+  </div>
+
+  <div class="gen-comparison-area" id="comparisonArea">
+    <div class="gen-card">
+      <div class="gen-slider-container" id="imageSlider">
+        <!-- Background image (Reference) -->
+        <img id="refImage" src="" alt="Reference Image">
+        <!-- Foreground image (Generated) -->
+        <div class="gen-slider-overlay" id="sliderOverlay">
+          <img id="genImage" src="" alt="Generated Image" style="width: auto; max-width: none;">
+        </div>
+        <!-- Handle -->
+        <div class="gen-slider-handle" id="sliderHandle"></div>
+      </div>
+
+      <div class="gen-score-panel">
+        <div class="gen-score-item">
+          <div class="gen-score-val" id="ssimScore">--</div>
+          <div style="font-size:0.85rem; color:var(--muted);">SSIM Score</div>
+        </div>
+        <div class="gen-score-item">
+          <div class="gen-score-val" id="colorScore">--</div>
+          <div style="font-size:0.85rem; color:var(--muted);">Color Difference</div>
+        </div>
+        <div class="gen-score-item">
+          <div class="gen-score-val" id="resScore">--</div>
+          <div style="font-size:0.85rem; color:var(--muted);">Resolution Match</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="gen-card">
+      <h3 style="margin-top:0;">Manual Scoring (1-5)</h3>
+      <div class="gen-criteria-grid">
+        {% set criteria = ['Resolution', 'Sharpness', 'Artifacts', 'Color Accuracy', 'Noise/Grain', 'Subject Clarity', 'Prompt Adherence', 'Coherent Lighting', 'Background Integration', 'Text Accuracy'] %}
+        {% for crit in criteria %}
+        <div class="gen-criteria-row">
+          <span>{{ loop.index }}. {{ crit }}</span>
+          {% set crit_idx = loop.index %}
+          <div class="gen-radio-group">
+            {% for i in range(1, 6) %}
+            <label><input type="radio" name="crit_{{ crit_idx }}" value="{{ i }}"><span>{{ i }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="gen-card gen-verdict">
+      <div class="gen-verdict-badge" id="verdictBadge" style="background:var(--muted);">Total: 0 / 50 (Pending)</div>
+      <p id="recommendationText">Complete the manual scoring to see the final verdict.</p>
+      <button id="btnExportReport" class="gen-btn" style="margin-top:1rem;">Export Report</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='generator/comparison_lab.js') }}"></script>
+{% endblock %}

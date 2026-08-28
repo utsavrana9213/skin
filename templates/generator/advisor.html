@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% set title = "Tool Advisor - Generator" %}
+
+{% block content %}
+<style>
+  .gen-page {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+    color: var(--ink);
+  }
+  .gen-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .gen-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .gen-nav a:hover {
+    background: var(--paper);
+  }
+  .gen-nav a.active {
+    color: var(--accent);
+    background: var(--paper);
+  }
+  .gen-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .gen-step-indicator {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+  }
+  .gen-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--line);
+    transition: background 0.3s;
+  }
+  .gen-dot.active {
+    background: var(--accent);
+  }
+  .gen-step-content {
+    display: none;
+    text-align: center;
+    min-height: 200px;
+  }
+  .gen-step-content.active {
+    display: block;
+    animation: fadeIn 0.3s ease-in-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .gen-question {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 2rem;
+  }
+  .gen-btn-grid {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .gen-choice-btn {
+    padding: 1rem 2rem;
+    font-size: 1.1rem;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .gen-choice-btn:hover {
+    border-color: var(--accent);
+  }
+  .gen-choice-btn.selected {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .gen-nav-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .gen-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .gen-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+  }
+  
+  /* Result Section */
+  .gen-result-area {
+    display: none;
+  }
+  .gen-tool-card {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    background: var(--paper);
+  }
+  .gen-tool-card.backup {
+    border-color: var(--line);
+  }
+  .gen-tool-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .gen-tool-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--accent-dark);
+    margin: 0;
+  }
+  .gen-tool-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    background: var(--gold);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: bold;
+  }
+  .gen-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 2rem;
+  }
+  .gen-table th, .gen-table td {
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    text-align: left;
+  }
+  .gen-table th {
+    background: var(--paper);
+    font-weight: 600;
+  }
+</style>
+
+<div class="gen-page">
+  <nav class="gen-nav" id="genNav">
+    <a href="/generator/prompt-builder">Prompt Builder</a>
+    <a href="/generator/generate">Generate</a>
+    <a href="/generator/analyze">Analyze</a>
+    <a href="/generator/compare">Compare</a>
+    <a href="/generator/advisor" class="active">Advisor</a>
+  </nav>
+
+  <div class="gen-card" id="wizardCard">
+    <div class="gen-step-indicator" id="stepDots">
+      <div class="gen-dot active"></div>
+      <div class="gen-dot"></div>
+      <div class="gen-dot"></div>
+      <div class="gen-dot"></div>
+      <div class="gen-dot"></div>
+      <div class="gen-dot"></div>
+    </div>
+
+    <!-- Step 1 -->
+    <div class="gen-step-content active" id="step1">
+      <div class="gen-question">Do you have a dedicated GPU?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="yes">Yes</button>
+        <button class="gen-choice-btn" data-val="no">No</button>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="gen-step-content" id="step2">
+      <div class="gen-question">How much VRAM does your GPU have?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="8">8GB</button>
+        <button class="gen-choice-btn" data-val="12">12GB</button>
+        <button class="gen-choice-btn" data-val="24">24GB+</button>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="gen-step-content" id="step3">
+      <div class="gen-question">Do you need text rendered inside the image?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="yes">Yes</button>
+        <button class="gen-choice-btn" data-val="no">No</button>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="gen-step-content" id="step4">
+      <div class="gen-question">Do you need watermark-free output?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="yes">Yes</button>
+        <button class="gen-choice-btn" data-val="no">No</button>
+      </div>
+    </div>
+
+    <!-- Step 5 -->
+    <div class="gen-step-content" id="step5">
+      <div class="gen-question">Primary use case?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="portrait">Portrait</button>
+        <button class="gen-choice-btn" data-val="scene">Scene</button>
+        <button class="gen-choice-btn" data-val="product">Product</button>
+        <button class="gen-choice-btn" data-val="concept">Concept Art</button>
+        <button class="gen-choice-btn" data-val="lineart">Line Art</button>
+      </div>
+    </div>
+
+    <!-- Step 6 -->
+    <div class="gen-step-content" id="step6">
+      <div class="gen-question">How many images per day?</div>
+      <div class="gen-btn-grid">
+        <button class="gen-choice-btn" data-val="low">1-10</button>
+        <button class="gen-choice-btn" data-val="medium">10-50</button>
+        <button class="gen-choice-btn" data-val="high">50+</button>
+        <button class="gen-choice-btn" data-val="unlimited">Unlimited</button>
+      </div>
+    </div>
+
+    <div class="gen-nav-buttons">
+      <button id="btnBack" class="gen-btn" style="visibility:hidden;">Back</button>
+      <button id="btnNext" class="gen-btn gen-btn-primary" disabled>Next</button>
+    </div>
+  </div>
+
+  <div class="gen-result-area" id="resultArea">
+    <h2 style="text-align:center; margin-bottom: 2rem;">Your Recommended Setup</h2>
+    
+    <div class="gen-tool-card" id="primaryToolCard">
+      <div class="gen-tool-header">
+        <h3 class="gen-tool-title" id="primaryName">Tool Name</h3>
+        <span class="gen-tool-badge">Top Pick</span>
+      </div>
+      <p><strong>Type:</strong> <span id="primaryType">--</span></p>
+      <p><strong>Cost:</strong> <span id="primaryCost">--</span></p>
+      <p><strong>Watermark:</strong> <span id="primaryWatermark">--</span></p>
+      <p><strong>Limits:</strong> <span id="primaryLimit">--</span></p>
+      <p><strong>Setup:</strong> <span id="primarySetup">--</span></p>
+      <a href="#" id="primaryLink" target="_blank" class="gen-btn gen-btn-primary" style="display:inline-block; margin-top:1rem; text-decoration:none;">Go to Tool</a>
+    </div>
+
+    <div class="gen-tool-card backup" id="backupToolCard">
+      <div class="gen-tool-header">
+        <h3 class="gen-tool-title" id="backupName" style="color:var(--ink);">Backup Option</h3>
+        <span class="gen-tool-badge" style="background:var(--muted);">Alternative</span>
+      </div>
+      <p><strong>Type:</strong> <span id="backupType">--</span></p>
+      <p><strong>Cost:</strong> <span id="backupCost">--</span></p>
+    </div>
+
+    <div class="gen-card" style="margin-top:2rem;">
+      <h3>Why this recommendation?</h3>
+      <p id="reasonText">Based on your answers, this is the optimal path...</p>
+      
+      <div id="macOsNote" style="margin-top:1rem; padding:1rem; background:#fff3cd; color:#856404; border-left:4px solid #ffeeba; display:none;">
+        <strong>macOS Note:</strong> Local diffusion tools run differently on Apple Silicon (M1/M2/M3). We recommend Draw Things or DiffusionBee for native performance.
+      </div>
+    </div>
+
+    <!-- Tools data will be passed from backend, rendering a comparison table could go here -->
+    <table class="gen-table">
+      <thead>
+        <tr>
+          <th>Tool</th>
+          <th>Cost</th>
+          <th>Text Accuracy</th>
+          <th>Setup Difficulty</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if tools %}
+          {% for tool_key, tool in tools.items() %}
+          <tr>
+            <td>{{ tool.name }}</td>
+            <td>{{ tool.cost | default('Unknown') }}</td>
+            <td>{{ tool.text_accuracy | default('N/A') }}</td>
+            <td>{{ tool.setup_difficulty | default('N/A') }}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="4">Tool comparison data not available.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+    
+    <div style="text-align:center; margin-top:2rem;">
+      <button id="btnRestart" class="gen-btn">Start Over</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='generator/advisor.js') }}"></script>
+{% endblock %}

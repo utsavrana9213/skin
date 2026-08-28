@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="race-mixer-shell" aria-label="Race Mixer character generator">
+  <div class="gallery-stage">
+    <div class="stage-header">
+      <div>
+        <p class="eyebrow">Private local image character studio</p>
+        <h1>Upload a reference, choose a skin tone, generate character images.</h1>
+      </div>
+      <div class="status-pill" id="generationStatus">Select 2 or more groups</div>
+    </div>
+
+    <div class="progress-wrap" aria-live="polite">
+      <div class="progress-track"><span id="progressBar"></span></div>
+      <span id="progressLabel">Waiting for selections</span>
+    </div>
+
+    <div class="editor-workbench" id="editorWorkbench" hidden>
+      <canvas id="editorCanvas" width="1600" height="1600" aria-label="Selected character editor"></canvas>
+      <div class="editor-controls">
+        <label>Skin shade <input id="shadeControl" type="range" min="-35" max="35" value="0"></label>
+        <label>Face width <input id="widthControl" type="range" min="-20" max="20" value="0"></label>
+        <label>Feature edit
+          <select id="featureEdit">
+            <option value="none">Natural portrait</option>
+            <option value="weapon">Hero prop</option>
+            <option value="sparkles">Magic details</option>
+            <option value="lizard">Lizard nose</option>
+            <option value="freckles">Freckles</option>
+            <option value="angular">Sharper jaw</option>
+            <option value="soft">Softer cheeks</option>
+          </select>
+        </label>
+        <button class="primary" id="saveEdited" type="button">Save edited PNG</button>
+      </div>
+    </div>
+
+    <div class="template-lab">
+      <div>
+        <h2>Template skin-tone layer</h2>
+        <p>Upload an uncolored base template, choose a generated character, then apply its shade locally.</p>
+      </div>
+      <label class="mini-uploader">
+        <span>Upload template</span>
+        <input id="templateUpload" type="file" accept="image/*">
+      </label>
+      <canvas id="templateCanvas" width="900" height="900" aria-label="Template recolor preview"></canvas>
+      <button class="secondary-button" id="saveTemplate" type="button">Save template PNG</button>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid" aria-live="polite"></div>
+  </div>
+
+  <aside class="race-panel" aria-label="Race Mixer controls">
+    <div class="panel-title">
+      <a class="app-title" href="/">Race Mixer</a>
+      <span>Real images generated locally with free open-source software. No account, API key, or per-image fee.</span>
+    </div>
+
+    <label class="mini-uploader reference-uploader">
+      <span>Upload inspiration image</span>
+      <input id="referenceUpload" type="file" accept="image/*">
+    </label>
+    <canvas id="referencePreview" width="420" height="260" aria-label="Uploaded reference preview"></canvas>
+
+    <label class="search-box">
+      <span>Character style</span>
+      <select id="styleSelect">
+        <option value="cute-anime">Cute Anime</option>
+        <option value="anime">Anime character</option>
+        <option value="professional-photo">Professional Photo</option>
+        <option value="realistic">Realistic portrait</option>
+        <option value="fantasy">Fantasy character</option>
+        <option value="oil">Oil Painting</option>
+        <option value="concept">Concept Sketch</option>
+        <option value="editorial">Editorial concept art</option>
+        <option value="sheet">Character design sheet</option>
+      </select>
+    </label>
+
+    <label class="search-box">
+      <span>Description prompt</span>
+      <textarea id="promptInput" rows="3" placeholder="robotic creator, close-up portrait, holding a prop, soft lighting"></textarea>
+    </label>
+
+    <div class="generation-options">
+      <label>Images per batch
+        <select id="batchCount">
+          <option value="1">1 image</option>
+          <option value="2" selected>2 images</option>
+        </select>
+      </label>
+      <label>Resolution
+        <select id="imageSize">
+          <option value="1K" selected>768 x 1024 fast</option>
+          <option value="2K">1024 x 1365 high</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="skin-picker">
+      <span>Skin tone</span>
+      <div class="skin-presets" id="skinPresets"></div>
+      <label>Custom tone <input id="skinTonePicker" type="color" value="#a86b43"></label>
+      <button class="secondary-button" id="sampleToneBtn" type="button">Use tone from upload</button>
+    </div>
+
+    <label class="search-box">
+      <span>Find populations</span>
+      <input id="raceSearch" type="search" placeholder="Search Yoruba, Ossetian, Negrito...">
+    </label>
+
+    <div class="race-list" id="raceList"></div>
+
+    <div class="selected-stack">
+      <span>Selected mix</span>
+      <div id="selectedRaces" class="chips">None yet</div>
+    </div>
+
+    <label class="mini-uploader">
+      <span>Import color swatches</span>
+      <input id="swatchUpload" type="file" accept="image/*,.ase,.aco,.txt,.csv">
+    </label>
+    <div id="swatchLibrary" class="swatch-library"></div>
+
+    <button class="primary" id="generateBtn" type="button">Generate real images</button>
+    <div class="model-status" id="modelStatus" role="status">Checking local image model...</div>
+    <button class="ghost-button" id="clearBtn" type="button">Clear selections</button>
+    <div class="error-box" id="errorBox" role="alert" hidden></div>
+  </aside>
+</section>
+{% endblock %}

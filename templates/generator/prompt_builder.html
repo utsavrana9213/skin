@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% set title = "Prompt Builder - Generator" %}
+
+{% block content %}
+<style>
+  .gen-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+    color: var(--ink);
+  }
+  .gen-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .gen-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .gen-nav a:hover {
+    background: var(--paper);
+  }
+  .gen-nav a.active {
+    color: var(--accent);
+    background: var(--paper);
+  }
+  .gen-two-col {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2rem;
+  }
+  .gen-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .gen-card-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    margin-top: 0;
+  }
+  .gen-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  .gen-radio-card {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1rem;
+    cursor: pointer;
+    background: var(--paper);
+    transition: border-color 0.2s;
+  }
+  .gen-radio-card:hover {
+    border-color: var(--accent);
+  }
+  .gen-radio-card input[type="radio"] {
+    display: none;
+  }
+  .gen-radio-card.selected {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  .gen-input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--ink);
+    font-family: inherit;
+    box-sizing: border-box;
+  }
+  .gen-textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+  .gen-chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .gen-chip {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--paper);
+    cursor: pointer;
+    font-size: 0.875rem;
+  }
+  .gen-chip.selected {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .gen-sticky-panel {
+    position: sticky;
+    top: 2rem;
+  }
+  .gen-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    display: inline-block;
+    transition: opacity 0.2s;
+  }
+  .gen-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    width: 100%;
+    margin-top: 1rem;
+  }
+  .gen-btn-secondary {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+  .gen-accordion {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    margin-bottom: 0.5rem;
+  }
+  .gen-accordion-header {
+    padding: 1rem;
+    background: var(--paper);
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .gen-accordion-body {
+    padding: 1rem;
+    display: none;
+    background: var(--panel);
+  }
+</style>
+
+<div class="gen-page">
+  <nav class="gen-nav" id="genNav">
+    <a href="/generator/prompt-builder" class="active">Prompt Builder</a>
+    <a href="/generator/generate">Generate</a>
+    <a href="/generator/analyze">Analyze</a>
+    <a href="/generator/compare">Compare</a>
+    <a href="/generator/advisor">Advisor</a>
+  </nav>
+
+  <div class="gen-two-col">
+    <!-- Form Side -->
+    <div class="gen-form-col">
+      <!-- 1. Medium -->
+      <section class="gen-card" id="sectionMedium">
+        <h2 class="gen-card-title">Medium</h2>
+        <div class="gen-grid-3">
+          {% for medium in mediums %}
+          <label class="gen-radio-card">
+            <input type="radio" name="medium" value="{{ medium.prompt }}">
+            <div class="gen-radio-title">{{ medium.name }}</div>
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- 2. Shot Type -->
+      <section class="gen-card" id="sectionShot">
+        <h2 class="gen-card-title">Shot Type</h2>
+        <div class="gen-grid-3">
+          {% for shot in shots %}
+          <label class="gen-radio-card">
+            <input type="radio" name="shot" value="{{ shot.prompt }}">
+            <div class="gen-radio-title">{{ shot.name }}</div>
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- 3. Subject -->
+      <section class="gen-card" id="sectionSubject">
+        <h2 class="gen-card-title">Subject</h2>
+        <textarea id="inputSubject" class="gen-input gen-textarea" placeholder="Describe the main subject..."></textarea>
+      </section>
+
+      <!-- 4. Setting/Environment -->
+      <section class="gen-card" id="sectionEnvironment">
+        <h2 class="gen-card-title">Setting/Environment</h2>
+        <input type="text" id="inputEnvironment" class="gen-input" placeholder="e.g. Cyberpunk city street at night">
+      </section>
+
+      <!-- 5. Lighting -->
+      <section class="gen-card" id="sectionLighting">
+        <h2 class="gen-card-title">Lighting</h2>
+        <div class="gen-grid-3">
+          {% for light in lighting %}
+          <div class="gen-radio-card" data-prompt="{{ light.prompt }}">
+            <div style="font-weight:600;">{{ light.name }}</div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">{{ light.description }}</div>
+            <div style="font-size:0.75rem; margin-top:4px;"><em>Best for:</em> {{ light.best_for }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- 6. Camera/Lens -->
+      <section class="gen-card" id="sectionCamera">
+        <h2 class="gen-card-title">Camera/Lens</h2>
+        <select id="selectCamera" class="gen-input">
+          <option value="">Select a camera/lens...</option>
+          {% for cam in cameras %}
+          <option value="{{ cam.prompt }}">{{ cam.name }} - {{ cam.description }}</option>
+          {% endfor %}
+        </select>
+      </section>
+
+      <!-- 7. Style -->
+      <section class="gen-card" id="sectionStyle">
+        <h2 class="gen-card-title">Style</h2>
+        <div class="gen-chip-grid" id="styleChips">
+          {% for style in styles %}
+          <div class="gen-chip" data-prompt="{{ style.prompt }}" data-negative="{{ style.negative }}">{{ style.name }}</div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- 8. Mood/Atmosphere -->
+      <section class="gen-card" id="sectionMood">
+        <h2 class="gen-card-title">Mood/Atmosphere</h2>
+        <input type="text" id="inputMood" class="gen-input" placeholder="e.g. Ethereal, melancholic, cinematic">
+      </section>
+      
+      <!-- Cheat Sheets -->
+      <section class="gen-cheatsheets">
+        <div class="gen-accordion">
+          <div class="gen-accordion-header" id="accLighting">Lighting Reference</div>
+          <div class="gen-accordion-body">Lighting details here...</div>
+        </div>
+        <div class="gen-accordion">
+          <div class="gen-accordion-header" id="accCamera">Camera Reference</div>
+          <div class="gen-accordion-body">Camera details here...</div>
+        </div>
+        <div class="gen-accordion">
+          <div class="gen-accordion-header" id="accStyle">Style Reference</div>
+          <div class="gen-accordion-body">Style details here...</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Preview Side -->
+    <div class="gen-preview-col">
+      <div class="gen-card gen-sticky-panel">
+        <h2 class="gen-card-title">Live Prompt Preview</h2>
+        <textarea id="livePromptPreview" class="gen-input gen-textarea" style="min-height: 200px;" readonly></textarea>
+        
+        <h3 class="gen-card-title" style="margin-top: 1rem; font-size: 1rem;">Negative Prompt</h3>
+        <textarea id="liveNegativePreview" class="gen-input gen-textarea" style="min-height: 100px;" readonly></textarea>
+
+        <button id="btnCopyPrompt" class="gen-btn gen-btn-secondary">Copy Prompt</button>
+        <button id="btnSendGenerate" class="gen-btn gen-btn-primary">Send to Generator →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='generator/prompt_builder.js') }}"></script>
+{% endblock %}

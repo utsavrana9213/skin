@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% set title = "Generate - Generator" %}
+
+{% block content %}
+<style>
+  .gen-page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+    color: var(--ink);
+  }
+  .gen-nav {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .gen-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .gen-nav a:hover {
+    background: var(--paper);
+  }
+  .gen-nav a.active {
+    color: var(--accent);
+    background: var(--paper);
+  }
+  .gen-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  }
+  .gen-card-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    margin-top: 0;
+  }
+  .gen-input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    box-sizing: border-box;
+    margin-bottom: 1rem;
+  }
+  .gen-textarea {
+    min-height: 120px;
+    resize: vertical;
+  }
+  .gen-row {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    align-items: center;
+  }
+  .gen-col {
+    flex: 1;
+  }
+  .gen-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    display: inline-block;
+    transition: opacity 0.2s;
+  }
+  .gen-btn-primary {
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.1rem;
+    padding: 1rem 2rem;
+    width: 100%;
+  }
+  .gen-btn-secondary {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .gen-helper-text {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: -0.5rem;
+    margin-bottom: 1rem;
+  }
+  .gen-loading, .gen-result {
+    display: none;
+    text-align: center;
+    padding: 2rem;
+  }
+  .gen-result-image {
+    max-width: 100%;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    margin-bottom: 1rem;
+  }
+  .gen-fallback-links {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+  .gen-fallback-links a {
+    text-decoration: none;
+  }
+</style>
+
+<div class="gen-page">
+  <nav class="gen-nav" id="genNav">
+    <a href="/generator/prompt-builder">Prompt Builder</a>
+    <a href="/generator/generate" class="active">Generate</a>
+    <a href="/generator/analyze">Analyze</a>
+    <a href="/generator/compare">Compare</a>
+    <a href="/generator/advisor">Advisor</a>
+  </nav>
+
+  <div class="gen-card">
+    <h2 class="gen-card-title">Prompt</h2>
+    <textarea id="promptTextarea" class="gen-input gen-textarea" placeholder="Your prompt here...">{{ prompt }}</textarea>
+
+    <h2 class="gen-card-title">Negative Prompt</h2>
+    <textarea id="negativeTextarea" class="gen-input gen-textarea" placeholder="Negative prompt here...">{{ negative }}</textarea>
+
+    <div class="gen-row">
+      <div class="gen-col">
+        <label for="resolutionSelect" style="display:block; margin-bottom:0.5rem; font-weight:500;">Resolution</label>
+        <select id="resolutionSelect" class="gen-input" style="margin-bottom:0;">
+          <option value="1024x1024">1024 &times; 1024 (Square)</option>
+          <option value="896x1152">896 &times; 1152 (Portrait)</option>
+          <option value="1152x896">1152 &times; 896 (Landscape)</option>
+        </select>
+      </div>
+      <div class="gen-col">
+        <label for="seedInput" style="display:block; margin-bottom:0.5rem; font-weight:500;">Seed</label>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <input type="number" id="seedInput" class="gen-input" style="margin-bottom:0;" placeholder="Random">
+          <label><input type="checkbox" id="randomSeedCheck" checked> Random</label>
+        </div>
+      </div>
+    </div>
+
+    <label for="apiTokenInput" style="display:block; margin-bottom:0.5rem; font-weight:500;">API Token</label>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <input type="password" id="apiTokenInput" class="gen-input" style="margin-bottom:0;" placeholder="hf_...">
+      <button id="toggleTokenBtn" class="gen-btn gen-btn-secondary" type="button">Show</button>
+    </div>
+    <div class="gen-helper-text">Get a free token at <a href="https://huggingface.co/settings/tokens" target="_blank">huggingface.co/settings/tokens</a></div>
+
+    <button id="btnGenerate" class="gen-btn gen-btn-primary">Generate Image</button>
+  </div>
+
+  <div id="loadingArea" class="gen-card gen-loading">
+    <h3>Generating your image...</h3>
+    <p class="gen-helper-text">This may take a minute.</p>
+    <!-- Add simple CSS spinner here if desired -->
+  </div>
+
+  <div id="resultArea" class="gen-card gen-result">
+    <h2 class="gen-card-title">Result</h2>
+    <img id="generatedImage" class="gen-result-image" src="" alt="Generated image">
+    <div class="gen-row" style="justify-content: center;">
+      <button id="btnDownload" class="gen-btn gen-btn-primary" style="width:auto;">Download Image</button>
+      <button id="btnQualityScore" class="gen-btn gen-btn-secondary">Check Quality Score</button>
+    </div>
+  </div>
+
+  <div class="gen-card">
+    <h3 class="gen-card-title">No API token? Try these free platforms:</h3>
+    <p class="gen-helper-text">Copy your prompt above and paste it into one of these generators.</p>
+    <div class="gen-fallback-links">
+      <a href="https://huggingface.co/spaces" target="_blank" class="gen-btn gen-btn-secondary">HuggingFace Spaces</a>
+      <a href="https://gemini.google.com" target="_blank" class="gen-btn gen-btn-secondary">Google Gemini</a>
+      <a href="https://www.bing.com/images/create" target="_blank" class="gen-btn gen-btn-secondary">Bing Image Creator</a>
+      <a href="https://leonardo.ai" target="_blank" class="gen-btn gen-btn-secondary">Leonardo AI</a>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='generator/generate.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,7 @@
+Flask>=3.0,<4
+numpy>=2.3,<3
+opencv-python-headless>=4.14,<6
+Pillow>=12,<13
+gunicorn>=22,<24
+huggingface_hub>=0.25
+scikit-image>=0.24
