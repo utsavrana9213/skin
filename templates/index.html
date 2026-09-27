@@ -19,34 +19,68 @@
       <canvas id="editorCanvas" width="1600" height="1600" aria-label="Selected character editor"></canvas>
       <div class="editor-controls">
         <label>Skin shade <input id="shadeControl" type="range" min="-35" max="35" value="0"></label>
+        <label>Brightness <input id="brightnessControl" type="range" min="-30" max="30" value="0"></label>
+        <label>Contrast <input id="contrastControl" type="range" min="-30" max="40" value="0"></label>
+        <label>Saturation <input id="saturationControl" type="range" min="-40" max="50" value="0"></label>
+        <label>Warmth <input id="warmthControl" type="range" min="-30" max="30" value="0"></label>
+        <label>Facial detail <input id="detailControl" type="range" min="-20" max="35" value="0"></label>
         <label>Face width <input id="widthControl" type="range" min="-20" max="20" value="0"></label>
-        <label>Feature edit
-          <select id="featureEdit">
-            <option value="none">Natural portrait</option>
-            <option value="weapon">Hero prop</option>
-            <option value="sparkles">Magic details</option>
-            <option value="lizard">Lizard nose</option>
-            <option value="freckles">Freckles</option>
-            <option value="angular">Sharper jaw</option>
-            <option value="soft">Softer cheeks</option>
-          </select>
-        </label>
+        <label>Face height <input id="heightControl" type="range" min="-20" max="20" value="0"></label>
+        <button class="secondary-button" id="editSkinArea" type="button">Manually add or remove skin area</button>
         <button class="primary" id="saveEdited" type="button">Save edited PNG</button>
       </div>
     </div>
 
-    <div class="template-lab">
-      <div>
-        <h2>Template skin-tone layer</h2>
-        <p>Upload an uncolored base template, choose a generated character, then apply its shade locally.</p>
+    <section class="template-lab skin-studio" id="skinStudio" aria-labelledby="skinStudioTitle" hidden>
+      <div class="skin-studio-head">
+        <div>
+          <p class="eyebrow">Generative image-to-image workflow</p>
+          <h2 id="skinStudioTitle">Character skin-tone studio</h2>
+          <p>Upload a reference and uncolored character, confirm the tone and mask, then generate a faithful edited image. Lighting is optional.</p>
+        </div>
+        <div class="skin-studio-head-actions">
+          <span class="status-pill" id="skinAiStatus">Checking local AI…</span>
+          <button class="ghost-button" id="closeSkinStudio" type="button">Close studio</button>
+        </div>
       </div>
-      <label class="mini-uploader">
-        <span>Upload template</span>
-        <input id="templateUpload" type="file" accept="image/*">
-      </label>
-      <canvas id="templateCanvas" width="900" height="900" aria-label="Template recolor preview"></canvas>
-      <button class="secondary-button" id="saveTemplate" type="button">Save template PNG</button>
-    </div>
+      <ol class="workflow-steps" aria-label="Skin transfer steps">
+        <li data-step="1" class="active">Reference</li><li data-step="2">Tone</li><li data-step="3">Shade</li><li data-step="4">Lighting</li><li data-step="5">Target</li><li data-step="6">Mask</li><li data-step="7">Apply</li><li data-step="8">Compare</li>
+      </ol>
+      <div class="skin-studio-grid">
+        <div class="studio-controls">
+          <label class="mini-uploader"><span>1. Reference character (JPG, PNG, WebP; max 18 MB)</span><input id="skinReferenceUpload" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <div class="tone-result" id="toneResult" hidden>
+            <span id="toneLabel">Automatically estimated</span>
+            <i id="toneSwatch" aria-hidden="true"></i>
+            <label>HEX <input id="detectedTone" type="color" value="#a86b43" aria-label="Correct detected skin tone"></label>
+            <output id="toneValues">#A86B43 · rgb(168, 107, 67)</output>
+            <small id="toneConfidence"></small>
+          </div>
+          <fieldset class="shade-options"><legend>3. Choose a generated shade</legend><div id="shadeOptions"></div></fieldset>
+          <fieldset><legend>4. Optional lighting suggestion</legend>
+            <label>Preset <select id="lightingPreset"><option data-color="#fff1d6">Warm daylight</option><option data-color="#ffffff" selected>Neutral studio</option><option data-color="#b9d5ff">Cool moonlight</option><option data-color="#ff9f72">Sunset</option><option data-color="#c56cff">Neon</option></select></label>
+            <label>Custom color <input id="lightingColor" type="color" value="#ffffff"></label>
+            <label>Intensity <input id="lightingIntensity" type="range" min="0" max="100" value="0"><output id="lightingValue">0%</output></label>
+          </fieldset>
+          <label class="mini-uploader"><span>5. Uncolored target character</span><input id="templateUpload" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <div class="mask-tools" role="toolbar" aria-label="Skin mask tools">
+            <button class="secondary-button active" id="maskBrush" type="button">Brush</button><button class="secondary-button" id="maskErase" type="button">Erase</button>
+            <label>Size <input id="maskSize" type="range" min="4" max="100" value="32"></label>
+            <button class="ghost-button" id="maskUndo" type="button">Undo</button><button class="ghost-button" id="maskRedo" type="button">Redo</button><button class="ghost-button" id="maskReset" type="button">Reset</button>
+          </div>
+          <div class="studio-actions"><button class="primary" id="applySkinAi" type="button">Apply with free local AI</button><button class="secondary-button" id="regenerateSkinAi" type="button" disabled>Regenerate</button></div>
+          <div class="studio-progress" id="studioProgress" role="status" aria-live="polite"></div>
+        </div>
+        <div class="mask-stage">
+          <canvas id="templateCanvas" width="900" height="900" aria-label="Target character skin mask editor. Paint intended skin areas."></canvas>
+          <p>Paint only intended skin areas. Red indicates the generation mask and is never added to the result.</p>
+        </div>
+      </div>
+      <div class="result-compare" id="resultCompare" hidden>
+        <div class="compare-frame" id="compareFrame"><img id="beforeImage" alt="Original target"><div class="after-clip" id="afterClip"><img id="afterImage" alt="AI generated skin transfer result"></div><input id="compareSlider" type="range" min="0" max="100" value="50" aria-label="Before and after comparison position"></div>
+        <div class="result-actions"><button class="secondary-button" id="compareSideBySide" type="button">Side by side</button><label>Format <select id="downloadFormat"><option value="png">PNG</option><option value="jpeg">JPG</option><option value="webp">WebP</option></select></label><button class="primary" id="downloadSkinResult" type="button">Download</button></div>
+      </div>
+    </section>
 
     <div class="gallery-grid" id="galleryGrid" aria-live="polite"></div>
   </div>
@@ -62,11 +96,43 @@
       <input id="referenceUpload" type="file" accept="image/*">
     </label>
     <canvas id="referencePreview" width="420" height="260" aria-label="Uploaded reference preview"></canvas>
+    <label class="reference-guidance-toggle">
+      <input id="referenceGuidance" type="checkbox">
+      <span><strong>Edit uploaded image</strong><small>Only used with “None — edit inspiration image”; generation styles always create a new image</small></span>
+    </label>
+    <button class="secondary-button mask-adjust-button" id="adjustInspirationMask" type="button" disabled aria-expanded="false">Manually add or remove skin area</button>
+    <div class="simple-mask-editor" id="simpleMaskEditor" hidden>
+      <div class="mask-zoom-tools" role="toolbar" aria-label="Mask editor zoom controls">
+        <button class="secondary-button" id="maskZoomOut" type="button" aria-label="Zoom out">−</button>
+        <label>Zoom <input id="maskZoom" type="range" min="100" max="400" step="25" value="100"><output id="maskZoomValue">100%</output></label>
+        <button class="secondary-button" id="maskZoomIn" type="button" aria-label="Zoom in">+</button>
+        <button class="ghost-button" id="maskZoomReset" type="button">Reset view</button>
+      </div>
+      <div class="simple-mask-viewport" id="simpleMaskViewport">
+        <canvas id="simpleMaskCanvas" width="420" height="520" aria-label="Editable detected skin area"></canvas>
+      </div>
+      <div class="simple-mask-tools" role="toolbar" aria-label="Skin-area editing tools">
+        <button class="secondary-button active" id="simpleMaskAdd" type="button">Add missed skin</button>
+        <button class="secondary-button" id="simpleMaskRemove" type="button">Remove wrong area</button>
+        <button class="secondary-button" id="simpleTonePick" type="button">Pick tone</button>
+        <label>Brush size <input id="simpleMaskSize" type="range" min="5" max="100" value="32"></label>
+        <button class="ghost-button" id="simpleMaskReset" type="button">Reset detection</button>
+      </div>
+      <fieldset class="face-track-controls">
+        <legend>Manual face tracking</legend>
+        <label>Move left/right <input id="faceTrackX" type="range" min="-50" max="50" value="0"></label>
+        <label>Move up/down <input id="faceTrackY" type="range" min="-50" max="50" value="0"></label>
+        <label>Area width <input id="faceTrackWidth" type="range" min="50" max="150" value="100"></label>
+        <label>Area height <input id="faceTrackHeight" type="range" min="50" max="150" value="100"></label>
+      </fieldset>
+      <p>Red is the selected skin area. Add missing skin or remove hair, eyebrows, eyes, lips, clothing, and background.</p>
+    </div>
 
     <label class="search-box">
       <span>Character style</span>
       <select id="styleSelect">
         <option value="cute-anime">Cute Anime</option>
+        <option value="none">None — edit inspiration image</option>
         <option value="anime">Anime character</option>
         <option value="professional-photo">Professional Photo</option>
         <option value="realistic">Realistic portrait</option>
@@ -93,7 +159,7 @@
       <label>Resolution
         <select id="imageSize">
           <option value="1K" selected>768 x 1024 fast</option>
-          <option value="2K">1024 x 1365 high</option>
+          <option value="2K">1024 x 1344 high</option>
         </select>
       </label>
     </div>
@@ -130,3 +196,4 @@
   </aside>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='skin_studio.js') }}"></script>{% endblock %}

@@ -48,6 +48,14 @@ const state = {
   referenceImage: null,
   referenceFile: null,
   referenceTone: null,
+  useReference: true,
+  inspirationMask: null,
+  detectedMaskImage: null,
+  maskTool: "add",
+  maskDrawing: false,
+  maskPointer: null,
+  maskLastPoint: null,
+  maskZoom: 100,
   skinTone: "#a86b43",
   style: "cute-anime",
   prompt: "",
@@ -463,9 +471,12 @@ function renderGallery() {
 async function generateCharacters() {
   try {
     showError("");
+    const editsInspiration = byId("styleSelect").value === "none";
+    const useReference = Boolean(byId("referenceGuidance")?.checked);
+    if (editsInspiration && (!state.referenceFile || !useReference)) throw new Error("Turn on image reference and upload an inspiration image before using None mode.");
     let selected = populations.filter((item) => state.selected.has(item.name));
-    if (selected.length === 0) selected = nearestPopulationForTone(state.skinTone);
-    if (selected.length < 2) throw new Error("Choose at least two populations, or select a skin tone to use its closest mix.");
+    if (!editsInspiration && selected.length === 0) selected = nearestPopulationForTone(state.skinTone);
+    if (!editsInspiration && selected.length < 2) throw new Error("Choose at least two populations, or select a skin tone to use its closest mix.");
     const count = Number(byId("batchCount").value || 1);
     byId("generateBtn").disabled = true;
     byId("generateBtn").dataset.generating = "true";
@@ -473,7 +484,9 @@ async function generateCharacters() {
     const startIndex = state.characters.length;
     for (let i = 0; i < count; i += 1) {
       const number = startIndex + i + 1;
-      byId("progressLabel").textContent = `Local AI is rendering image ${i + 1} of ${count}...`;
+      byId("progressLabel").textContent = editsInspiration
+        ? `Local AI is swapping the inspiration skin tone ${i + 1} of ${count}...`
+        : `Local AI is rendering image ${i + 1} of ${count}...`;
       byId("progressBar").style.width = `${(i / count) * 100}%`;
       const form = new FormData();
       form.append("prompt", state.prompt);
@@ -482,7 +495,8 @@ async function generateCharacters() {
       form.append("populations", selected.map((item) => item.name).join(", "));
       form.append("variation", String(number));
       form.append("image_size", byId("imageSize").value);
-      if (state.referenceFile) form.append("reference", state.referenceFile);
+      if (useReference && state.referenceFile) form.append("reference", state.referenceFile);
+      if (useReference && state.referenceFile && state.inspirationMask) form.append("skin_mask", await inspirationMaskBlob(), "skin-mask.png");
       const response = await fetch("/api/generate-character", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Real image generation failed.");
@@ -491,7 +505,7 @@ async function generateCharacters() {
         ...plans[(number - 1) % plans.length],
         id: `RM-${String(number).padStart(3, "0")}`,
         imageUrl: result.image,
-        selected
+        selected: editsInspiration ? [{ name: `Skin swap ${state.skinTone}` }] : selected
       };
       state.characters.push(person);
       renderGallery();
@@ -511,6 +525,9 @@ async function generateCharacters() {
 
 function selectCharacter(person) {
   state.active = person;
+  ["shadeControl", "brightnessControl", "contrastControl", "saturationControl", "warmthControl", "detailControl", "widthControl", "heightControl"].forEach((id) => {
+    byId(id).value = "0";
+  });
   byId("editorWorkbench").hidden = false;
   redrawEditor();
   recolorTemplate();
@@ -523,21 +540,33 @@ async function redrawEditor() {
     const ctx = canvas.getContext("2d");
     const image = await loadImageUrl(state.active.imageUrl);
     const shade = Number(byId("shadeControl").value);
+    const brightness = Number(byId("brightnessControl").value);
+    const contrast = Number(byId("contrastControl").value) + Number(byId("detailControl").value) * 0.45;
+    const saturation = Number(byId("saturationControl").value);
+    const warmth = Number(byId("warmthControl").value);
     const width = 1 + Number(byId("widthControl").value) / 200;
+    const height = 1 + Number(byId("heightControl").value) / 200;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.filter = `brightness(${100 + shade * 0.7}%) saturate(${100 + Math.abs(shade) * 0.3}%)`;
+    ctx.filter = `brightness(${100 + shade * 0.35 + brightness}%) contrast(${100 + contrast}%) saturate(${100 + saturation}%)`;
     ctx.translate(canvas.width / 2, 0);
-    ctx.scale(width, 1);
-    ctx.drawImage(image, -canvas.width / (2 * width), 0, canvas.width / width, canvas.height);
+    ctx.scale(width, height);
+    ctx.drawImage(image, -canvas.width / (2 * width), 0, canvas.width / width, canvas.height / height);
     ctx.restore();
-    drawEditorFeature(ctx, canvas, byId("featureEdit").value);
+    if (warmth !== 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.globalAlpha = Math.min(.18, Math.abs(warmth) / 170);
+      ctx.fillStyle = warmth > 0 ? "#ff7b38" : "#5a8dff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
     return;
   }
   drawPortrait(byId("editorCanvas"), state.active, {
     shade: byId("shadeControl").value,
     width: byId("widthControl").value,
-    feature: byId("featureEdit").value
+    feature: "none"
   });
 }
 
@@ -625,6 +654,145 @@ function drawReferencePreview(img, tone = state.referenceTone) {
   }
 }
 
+function drawSimpleMaskEditor() {
+  const canvas = byId("simpleMaskCanvas");
+  if (!canvas || !state.referenceImage || !state.inspirationMask) return;
+  canvas.width = state.referenceImage.naturalWidth;
+  canvas.height = state.referenceImage.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(state.referenceImage, 0, 0, canvas.width, canvas.height);
+  // Build the red mask on its own transparent layer. Applying source-in directly
+  // to the display canvas also uses the photograph's opaque pixels and turns the
+  // entire editor pink.
+  const overlay = document.createElement("canvas");
+  overlay.width = canvas.width;
+  overlay.height = canvas.height;
+  const overlayCtx = overlay.getContext("2d", { willReadFrequently: true });
+  overlayCtx.drawImage(state.inspirationMask, 0, 0, canvas.width, canvas.height);
+  // A PNG mask contains opaque black and white pixels. Canvas compositing uses
+  // alpha—not brightness—so convert luminance into alpha explicitly.
+  const selection = overlayCtx.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < selection.data.length; i += 4) {
+    const alpha = Math.round(selection.data[i] * .75 + selection.data[i + 1] * .15 + selection.data[i + 2] * .10);
+    selection.data[i] = 237;
+    selection.data[i + 1] = 41;
+    selection.data[i + 2] = 69;
+    selection.data[i + 3] = alpha;
+  }
+  overlayCtx.putImageData(selection, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = .38;
+  ctx.drawImage(overlay, 0, 0);
+  ctx.restore();
+  if (state.maskPointer) {
+    const radius = Number(byId("simpleMaskSize").value) * canvas.width / canvas.clientWidth / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(state.maskPointer[0], state.maskPointer[1], radius, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, canvas.width / canvas.clientWidth * 2);
+    ctx.strokeStyle = "white";
+    ctx.shadowColor = "rgba(0,0,0,.85)";
+    ctx.shadowBlur = 4;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = state.maskTool === "add" ? "#00a58f" : "#ed2945";
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function applyMaskZoom(value, centerView = false) {
+  state.maskZoom = Math.max(100, Math.min(400, Number(value) || 100));
+  const canvas = byId("simpleMaskCanvas");
+  const viewport = byId("simpleMaskViewport");
+  byId("maskZoom").value = String(state.maskZoom);
+  byId("maskZoomValue").textContent = `${state.maskZoom}%`;
+  canvas.style.width = `${state.maskZoom}%`;
+  if (centerView && viewport) {
+    requestAnimationFrame(() => {
+      viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+      viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
+    });
+  }
+  drawSimpleMaskEditor();
+}
+
+async function detectInspirationMask() {
+  if (!state.referenceFile || !state.referenceImage) return;
+  const data = new FormData(); data.append("reference", state.referenceFile);
+  const response = await fetch("/api/face-mask", { method: "POST", body: data });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Face tracking failed.");
+  const detected = await loadImageUrl(result.mask);
+  state.detectedMaskImage = detected;
+  const mask = document.createElement("canvas");
+  mask.width = state.referenceImage.naturalWidth; mask.height = state.referenceImage.naturalHeight;
+  mask.getContext("2d").drawImage(detected, 0, 0, mask.width, mask.height);
+  state.inspirationMask = mask;
+  byId("adjustInspirationMask").disabled = !byId("referenceGuidance")?.checked;
+  drawSimpleMaskEditor();
+}
+
+function simpleMaskPoint(event) {
+  const canvas = byId("simpleMaskCanvas"), rect = canvas.getBoundingClientRect();
+  return [(event.clientX - rect.left) * canvas.width / rect.width, (event.clientY - rect.top) * canvas.height / rect.height];
+}
+
+function paintSimpleMask(event) {
+  if (!state.maskDrawing || !state.inspirationMask) return;
+  const [x, y] = simpleMaskPoint(event), display = byId("simpleMaskCanvas");
+  const radius = Number(byId("simpleMaskSize").value) * display.width / display.clientWidth / 2;
+  const ctx = state.inspirationMask.getContext("2d");
+  ctx.strokeStyle = state.maskTool === "add" ? "white" : "black";
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = radius * 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (state.maskLastPoint) {
+    ctx.beginPath();
+    ctx.moveTo(state.maskLastPoint[0], state.maskLastPoint[1]);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  }
+  state.maskLastPoint = [x, y];
+  state.maskPointer = [x, y];
+  drawSimpleMaskEditor();
+}
+
+function inspirationMaskBlob() {
+  return new Promise((resolve) => state.inspirationMask?.toBlob(resolve, "image/png"));
+}
+
+function applyFaceTrackAdjustment() {
+  if (!state.detectedMaskImage || !state.inspirationMask) return;
+  const canvas = state.inspirationMask, ctx = canvas.getContext("2d");
+  const dx = Number(byId("faceTrackX").value) / 100 * canvas.width;
+  const dy = Number(byId("faceTrackY").value) / 100 * canvas.height;
+  const sx = Number(byId("faceTrackWidth").value) / 100;
+  const sy = Number(byId("faceTrackHeight").value) / 100;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.translate(canvas.width / 2 + dx, canvas.height / 2 + dy); ctx.scale(sx, sy);
+  ctx.drawImage(state.detectedMaskImage, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height); ctx.restore();
+  drawSimpleMaskEditor();
+}
+
+function pickToneAt(event) {
+  const [x, y] = simpleMaskPoint(event), sample = document.createElement("canvas");
+  sample.width = 1; sample.height = 1;
+  sample.getContext("2d").drawImage(state.referenceImage, Math.floor(x), Math.floor(y), 1, 1, 0, 0, 1, 1);
+  const data = sample.getContext("2d").getImageData(0, 0, 1, 1).data;
+  state.skinTone = rgbToHex([data[0], data[1], data[2]]);
+  state.referenceTone = state.skinTone;
+  byId("skinTonePicker").value = state.skinTone;
+  drawReferencePreview(state.referenceImage, state.skinTone);
+  renderSkinPresets();
+  showError("");
+}
+
 function sampleDominantSkinTone(img) {
   const canvas = document.createElement("canvas");
   canvas.width = 90;
@@ -661,6 +829,7 @@ function renderSkinPresets() {
 
 function recolorTemplate() {
   const canvas = byId("templateCanvas");
+  if (byId("skinStudio")) return;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!state.templateImage || !state.active) return;
@@ -679,6 +848,9 @@ function renderSwatches(colors) {
   byId("swatchLibrary").querySelectorAll("button").forEach((button, index) => {
     button.addEventListener("click", () => {
       state.swatches.unshift(state.swatches.splice(index, 1)[0]);
+      state.skinTone = state.swatches[0];
+      byId("skinTonePicker").value = state.skinTone;
+      renderSkinPresets();
       renderSwatches(state.swatches);
       recolorTemplate();
     });
@@ -707,6 +879,10 @@ byId("raceSearch")?.addEventListener("input", (event) => renderRaceList(event.ta
 byId("generateBtn")?.addEventListener("click", generateCharacters);
 byId("styleSelect")?.addEventListener("change", (event) => {
   state.style = event.target.value;
+  const guidance = byId("referenceGuidance");
+  guidance.checked = state.style === "none";
+  guidance.disabled = state.style !== "none";
+  guidance.dispatchEvent(new Event("change"));
 });
 byId("promptInput")?.addEventListener("input", (event) => {
   state.prompt = event.target.value;
@@ -743,15 +919,87 @@ byId("referenceUpload")?.addEventListener("change", async (event) => {
     byId("skinTonePicker").value = state.skinTone;
     drawReferencePreview(state.referenceImage);
     renderSkinPresets();
+    state.inspirationMask = null;
+    byId("adjustInspirationMask").disabled = true;
+    byId("simpleMaskEditor").hidden = true;
+    await detectInspirationMask();
     showError("");
   } catch (error) {
     showError(error.message);
   }
 });
-["shadeControl", "widthControl", "featureEdit"].forEach((id) => byId(id)?.addEventListener("input", redrawEditor));
+byId("adjustInspirationMask")?.addEventListener("click", () => {
+  const editor = byId("simpleMaskEditor"); editor.hidden = !editor.hidden;
+  byId("adjustInspirationMask").setAttribute("aria-expanded", String(!editor.hidden));
+  if (!editor.hidden) drawSimpleMaskEditor();
+});
+byId("referenceGuidance")?.addEventListener("change", (event) => {
+  state.useReference = event.target.checked;
+  const adjust = byId("adjustInspirationMask");
+  adjust.disabled = !state.useReference || !state.referenceImage;
+  adjust.textContent = state.useReference
+    ? "Manually add or remove skin area"
+    : "Red area reference is OFF";
+  if (!state.useReference) {
+    byId("simpleMaskEditor").hidden = true;
+    adjust.setAttribute("aria-expanded", "false");
+  }
+  showError("");
+});
+byId("simpleMaskAdd")?.addEventListener("click", () => {
+  state.maskTool = "add"; byId("simpleMaskAdd").classList.add("active"); byId("simpleMaskRemove").classList.remove("active"); byId("simpleTonePick").classList.remove("active");
+});
+byId("simpleMaskRemove")?.addEventListener("click", () => {
+  state.maskTool = "remove"; byId("simpleMaskRemove").classList.add("active"); byId("simpleMaskAdd").classList.remove("active"); byId("simpleTonePick").classList.remove("active");
+});
+byId("simpleTonePick")?.addEventListener("click", () => {
+  state.maskTool = "pick"; byId("simpleTonePick").classList.add("active"); byId("simpleMaskAdd").classList.remove("active"); byId("simpleMaskRemove").classList.remove("active");
+});
+byId("simpleMaskCanvas")?.addEventListener("pointerdown", (event) => {
+  if (state.maskTool === "pick") { pickToneAt(event); return; }
+  state.maskDrawing = true; state.maskLastPoint = null; event.currentTarget.setPointerCapture(event.pointerId); paintSimpleMask(event);
+});
+byId("simpleMaskCanvas")?.addEventListener("pointermove", (event) => {
+  state.maskPointer = simpleMaskPoint(event);
+  if (state.maskDrawing) paintSimpleMask(event); else drawSimpleMaskEditor();
+});
+byId("simpleMaskCanvas")?.addEventListener("pointerleave", () => {
+  state.maskPointer = null; state.maskDrawing = false; state.maskLastPoint = null; drawSimpleMaskEditor();
+});
+byId("simpleMaskCanvas")?.addEventListener("pointerup", () => {
+  state.maskDrawing = false; state.maskLastPoint = null;
+});
+byId("simpleMaskSize")?.addEventListener("input", drawSimpleMaskEditor);
+byId("maskZoom")?.addEventListener("input", (event) => applyMaskZoom(event.target.value));
+byId("maskZoomIn")?.addEventListener("click", () => applyMaskZoom(state.maskZoom + 25, true));
+byId("maskZoomOut")?.addEventListener("click", () => applyMaskZoom(state.maskZoom - 25, true));
+byId("maskZoomReset")?.addEventListener("click", () => {
+  applyMaskZoom(100);
+  byId("simpleMaskViewport").scrollTo({ left: 0, top: 0, behavior: "smooth" });
+});
+byId("simpleMaskReset")?.addEventListener("click", () => {
+  if (!state.detectedMaskImage || !state.inspirationMask) return;
+  byId("faceTrackX").value = "0"; byId("faceTrackY").value = "0";
+  byId("faceTrackWidth").value = "100"; byId("faceTrackHeight").value = "100";
+  applyFaceTrackAdjustment();
+});
+["faceTrackX", "faceTrackY", "faceTrackWidth", "faceTrackHeight"].forEach((id) => byId(id)?.addEventListener("input", applyFaceTrackAdjustment));
+["shadeControl", "brightnessControl", "contrastControl", "saturationControl", "warmthControl", "detailControl", "widthControl", "heightControl"].forEach((id) => byId(id)?.addEventListener("input", redrawEditor));
+byId("editSkinArea")?.addEventListener("click", () => {
+  if (!state.referenceImage || !state.inspirationMask) {
+    showError("Upload an inspiration image first, then adjust its selected skin area.");
+    byId("referenceUpload")?.focus();
+    return;
+  }
+  const editor = byId("simpleMaskEditor");
+  editor.hidden = false;
+  byId("adjustInspirationMask").setAttribute("aria-expanded", "true");
+  drawSimpleMaskEditor();
+  byId("adjustInspirationMask").scrollIntoView({ behavior: "smooth", block: "center" });
+});
 byId("saveEdited")?.addEventListener("click", () => saveCanvas(byId("editorCanvas"), `${state.active?.id || "race-mixer"}-edited.png`));
-byId("saveTemplate")?.addEventListener("click", () => saveCanvas(byId("templateCanvas"), "race-mixer-template.png"));
 byId("templateUpload")?.addEventListener("change", async (event) => {
+  if (byId("skinStudio")) return;
   try {
     state.templateImage = await loadImage(event.target.files[0]);
     recolorTemplate();
@@ -772,3 +1020,11 @@ byId("swatchUpload")?.addEventListener("change", async (event) => {
 
 const legacyForm = document.querySelector(".upload-panel");
 if (legacyForm) legacyForm.addEventListener("submit", () => legacyForm.classList.add("is-processing"));
+
+// Reference masks belong to explicit edit mode only. All visual generation
+// styles begin from noise and produce a new image.
+if (byId("styleSelect") && byId("referenceGuidance")) {
+  byId("referenceGuidance").disabled = byId("styleSelect").value !== "none";
+  byId("referenceGuidance").checked = byId("styleSelect").value === "none";
+  state.useReference = byId("referenceGuidance").checked;
+}

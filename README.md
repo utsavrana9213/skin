@@ -4,7 +4,7 @@ A free, self-hostable Flask website for transferring a locally extracted skin to
 
 ## Features
 
-- No accounts, API keys, paid services, or external AI calls.
+- Free offline generative image-to-image skin transfer through the bundled stable-diffusion.cpp provider.
 - In-memory image processing with Flask, OpenCV, NumPy, and Pillow.
 - Drag-and-drop uploads for character art and reference images.
 - Preview/download page with preserved linework.
@@ -21,6 +21,8 @@ python app.py
 
 Open `http://127.0.0.1:5000`.
 
+No API key is required. The skin-transfer Apply and Regenerate actions use the same bundled local model as character generation. `IMAGE_EDIT_PROVIDER=local` is the default. Gemini remains an optional replaceable provider when explicitly selected with `IMAGE_EDIT_PROVIDER=gemini`, `GEMINI_API_KEY`, and `GEMINI_IMAGE_MODEL`. Reference, target, mask, and generated images are processed in temporary memory/files and are automatically removed.
+
 ## Deploy
 
 Use a free Python host such as Render, Replit, or PythonAnywhere.
@@ -33,7 +35,7 @@ gunicorn app:app
 
 ## Privacy
 
-Uploads and outputs are processed in memory for each request. The app does not include analytics, authentication, databases, cloud APIs, or server-side file storage.
+Uploads and outputs are processed in memory for each request. The app does not include analytics, authentication, a database, or server-side file storage.
 
 ## Limitations
 
